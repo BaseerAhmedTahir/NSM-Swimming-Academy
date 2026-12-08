@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { UnauthorizedError } from '../utils/errors';
+import { UnauthorizedError, ValidationError } from '../utils/errors';
 
 // Extend Express Request to include scopedBranchId
 declare global {
@@ -17,7 +17,7 @@ declare global {
  */
 export const branchScope = (req: Request, res: Response, next: NextFunction) => {
     if (!req.user) {
-        return next();
+        return next(new UnauthorizedError());
     }
 
     if (req.user.role === 'STAFF') {
@@ -28,7 +28,11 @@ export const branchScope = (req: Request, res: Response, next: NextFunction) => 
         req.scopedBranchId = req.user.branchId;
     } else if (req.user.role === 'SUPER_ADMIN') {
         // SUPER_ADMIN can optionally filter by branch via query param
-        req.scopedBranchId = (req.query.branchId as string) || undefined;
+        const branchId = req.query.branchId;
+        if (branchId !== undefined && (typeof branchId !== 'string' || !branchId.trim())) {
+            return next(new ValidationError('branchId must be a non-empty string'));
+        }
+        req.scopedBranchId = branchId;
     }
 
     next();
